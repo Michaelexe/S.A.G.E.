@@ -2,19 +2,18 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from .. import db
 from ..models import Club, ClubMember, User, Event, EventParticipant
+from ..access import campus_now, can_manage_execs, is_club_exec, optional_user_uid
 from datetime import datetime
 
 bp = Blueprint('clubs', __name__, url_prefix='/clubs')
-
-
-def is_club_exec(user_uid, club_uid):
-    return ClubMember.query.filter_by(user_uid=user_uid, club_uid=club_uid, type='exec').first() is not None
 
 
 @bp.route('/', methods=['GET'])
 def list_clubs():
     """Get all clubs"""
     clubs = Club.query.all()
+    uid = optional_user_uid()
+    joined = {m.club_uid for m in ClubMember.query.filter_by(user_uid=uid)} if uid else set()
     result = []
     for club in clubs:
         member_count = ClubMember.query.filter_by(club_uid=club.uid).count()
@@ -26,6 +25,7 @@ def list_clubs():
             'social_links': club.social_links,
             'status': club.status,
             'member_count': member_count,
+            'is_member': club.uid in joined,
             'icon_url': club.icon_url,
         })
     return jsonify(result), 200
@@ -167,7 +167,7 @@ def club_stats(club_uid):
     recent_events = []
     attendance_by_event = []
     event_type_counts = {}
-    upcoming_events_count = Event.query.filter(Event.club_uid == club_uid, Event.start_datetime >= datetime.utcnow()).count()
+    upcoming_events_count = Event.query.filter(Event.club_uid == club_uid, Event.start_datetime >= campus_now()).count()
 
     for e in events:
         participant_count = EventParticipant.query.filter_by(event_uid=e.uid).count()
@@ -223,9 +223,8 @@ def add_exec(club_uid):
     """Add a new executive to the club by email"""
     uid = get_jwt_identity()
     
-    # Check if requester is an exec
-    if not is_club_exec(uid, club_uid):
-        return jsonify({'msg': 'only club execs can add executives'}), 403
+    if not can_manage_execs(uid, club_uid):
+        return jsonify({'msg': 'only the founder and president can add executives'}), 403
     
     club = Club.query.get(club_uid)
     if not club:
@@ -268,9 +267,8 @@ def remove_exec(club_uid, user_uid):
     """Remove an executive (demote to member or remove entirely)"""
     uid = get_jwt_identity()
     
-    # Check if requester is an exec
-    if not is_club_exec(uid, club_uid):
-        return jsonify({'msg': 'only club execs can remove executives'}), 403
+    if not can_manage_execs(uid, club_uid):
+        return jsonify({'msg': 'only the founder and president can remove executives'}), 403
     
     club = Club.query.get(club_uid)
     if not club:

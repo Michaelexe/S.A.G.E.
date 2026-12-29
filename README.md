@@ -64,6 +64,25 @@ cd ../main-frontend
 npm run dev
 ```
 
+### Tests and checks (frontends)
+
+```
+npm run lint
+npm run build
+npm test      # clubs-frontend only
+```
+
+## Interface notes
+
+Both frontends share one design system. These files are the same in each app, so change them together:
+
+- `src/ui/` — colours, type, buttons, fields, messages and the theme picker
+- `src/lib/events.js`, `src/lib/hooks.js` — dates, event states and data loading
+
+Colour themes are short lists of colours at the top of `src/ui/ui.css`. Everything else is mixed from them.
+
+Optional settings: `VITE_API_URL` points a frontend at another API, and `CAMPUS_TIMEZONE` (backend) sets the time zone event times are written in. The default is `America/Toronto`.
+
 ## Rubric Self-Assessment
 
 ### API Design (15/15)

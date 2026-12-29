@@ -1,95 +1,57 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
-const PALETTES = [
+export const PALETTES = [
   "system",
-  "dark",
   "light",
+  "dark",
   "ocean",
   "sunset",
   "cherry-blossom",
 ];
 
-const ThemeContext = createContext({
-  palette: "dark",
-  setPalette: (p) => {},
-  cyclePalette: () => {},
-});
+const ThemeContext = createContext(null);
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+function apply(palette) {
+  const name =
+    palette === "system" ? (darkQuery.matches ? "dark" : "light") : palette;
+  const html = document.documentElement;
+  html.classList.remove(...PALETTES.map((p) => `palette-${p}`));
+  html.classList.add(`palette-${name}`);
+}
+
+function saved() {
+  try {
+    const stored = localStorage.getItem("palette");
+    return PALETTES.includes(stored) ? stored : "system";
+  } catch {
+    return "system";
+  }
+}
 
 export function ThemeProvider({ children }) {
-  const [palette, setPaletteState] = useState(() => {
-    try {
-      const stored = localStorage.getItem("palette");
-      if (stored && PALETTES.includes(stored)) return stored;
-    } catch (e) {}
-    if (typeof window !== "undefined" && window.matchMedia) {
-      return window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-    }
-    return "dark";
-  });
+  const [palette, setPalette] = useState(saved);
 
   useEffect(() => {
-    applyPaletteClass(palette);
+    apply(palette);
     try {
       localStorage.setItem("palette", palette);
-    } catch (e) {}
-    if (
-      palette === "system" &&
-      typeof window !== "undefined" &&
-      window.matchMedia
-    ) {
-      const mq = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = () => applyPaletteClass("system");
-      mq.addEventListener
-        ? mq.addEventListener("change", handler)
-        : mq.addListener(handler);
-      return () =>
-        mq.removeEventListener
-          ? mq.removeEventListener("change", handler)
-          : mq.removeListener(handler);
+    } catch {
+      // private browsing: the choice just isn't remembered
     }
-    return undefined;
+    if (palette !== "system") return undefined;
+    const follow = () => apply("system");
+    darkQuery.addEventListener("change", follow);
+    return () => darkQuery.removeEventListener("change", follow);
   }, [palette]);
 
-  const setPalette = (p) => {
-    if (!PALETTES.includes(p)) return;
-    setPaletteState(p);
-  };
-
-  const cyclePalette = () => {
-    const idx = PALETTES.indexOf(palette);
-    const next = PALETTES[(idx + 1) % PALETTES.length];
-    setPalette(next);
-  };
-
   return (
-    <ThemeContext.Provider value={{ palette, setPalette, cyclePalette }}>
+    <ThemeContext.Provider value={{ palette, setPalette }}>
       {children}
     </ThemeContext.Provider>
   );
 }
 
-function applyPaletteClass(name) {
-  if (typeof document === "undefined") return;
-  const html = document.documentElement;
-  Array.from(html.classList)
-    .filter((c) => c.startsWith("palette-"))
-    .forEach((c) => html.classList.remove(c));
-  if (name === "system") {
-    const isDark =
-      window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-    html.classList.add(`palette-${isDark ? "dark" : "light"}`);
-  } else {
-    html.classList.add(`palette-${name}`);
-  }
-}
-
 export function useTheme() {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error("useTheme must be used within ThemeProvider");
-  return ctx;
+  return useContext(ThemeContext);
 }
-
-export { PALETTES };

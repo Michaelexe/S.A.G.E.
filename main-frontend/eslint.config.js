@@ -26,4 +26,9 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
+  {
+    // providers live beside the hooks that read them
+    files: ['src/contexts/**', 'src/ui/feedback.jsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

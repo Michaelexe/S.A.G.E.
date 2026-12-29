@@ -1,377 +1,222 @@
-import React, { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { eventAPI, commentAPI } from "../services/api";
-import { useAuth } from "../contexts/AuthContext";
-import Navbar from "../components/Navbar";
-import "./EventView.css";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { CalendarPlus, Check, ChevronLeft, Clock, MapPin, Monitor, Users } from "lucide-react";
+import { clubAPI, commentAPI, eventAPI } from "../services/api";
+import { useFeedback } from "../ui/feedback";
+import { problemText, useLoad, useTitle } from "../lib/hooks";
+import { dayName, eventState, timeRange, toDate } from "../lib/events";
+import { saveToCalendar } from "../lib/calendar";
+import { DateTile, Empty, EventTag, LoadError, Meter, SkeletonRows } from "../ui";
+import Discussion from "../components/Discussion";
 
-function EventView() {
+export default function EventView() {
   const { eventUid } = useParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const [event, setEvent] = useState(null);
-  const [comments, setComments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [joining, setJoining] = useState(false);
-  const [newComment, setNewComment] = useState("");
-  const [replyTo, setReplyTo] = useState(null);
-  const [replyContent, setReplyContent] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const { data, error, loading, reload, setData } = useLoad(async () => {
+    const [event, comments] = await Promise.all([
+      eventAPI.get(eventUid),
+      commentAPI.getEventComments(eventUid),
+    ]);
+    return { event: event.data, comments: comments.data || [] };
+  }, eventUid);
+  useTitle(data?.event.name || "Event");
 
-  useEffect(() => {
-    fetchEventData();
-  }, [eventUid]);
-
-  const fetchEventData = async () => {
-    try {
-      const [eventResponse, commentsResponse] = await Promise.all([
-        eventAPI.get(eventUid),
-        commentAPI.getEventComments(eventUid),
-      ]);
-      setEvent(eventResponse.data);
-      setComments(commentsResponse.data || []);
-    } catch (err) {
-      console.error("Failed to fetch event data:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleJoinLeave = async () => {
-    setJoining(true);
-    try {
-      if (event.is_attending) {
-        await eventAPI.leave(eventUid);
-      } else {
-        await eventAPI.join(eventUid);
-      }
-      // Refresh event data to get updated is_attending status
-      const eventResponse = await eventAPI.get(eventUid);
-      setEvent(eventResponse.data);
-    } catch (err) {
-      alert(err.response?.data?.msg || "Failed to update event registration");
-    } finally {
-      setJoining(false);
-    }
-  };
-
-  const handleSubmitComment = async (e) => {
-    e.preventDefault();
-    if (!newComment.trim()) return;
-
-    setSubmitting(true);
-    try {
-      const response = await commentAPI.create({
-        event_uid: eventUid,
-        content: newComment,
-      });
-      setComments([response.data, ...comments]);
-      setNewComment("");
-    } catch (err) {
-      alert(err.response?.data?.msg || "Failed to post comment");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleSubmitReply = async (commentUid) => {
-    if (!replyContent.trim()) return;
-
-    setSubmitting(true);
-    try {
-      const response = await commentAPI.reply(commentUid, {
-        content: replyContent,
-      });
-
-      // Update the comments tree with the new reply
-      const updateReplies = (commentsList) => {
-        return commentsList.map((comment) => {
-          if (comment.uid === commentUid) {
-            return {
-              ...comment,
-              replies: [...comment.replies, response.data],
-            };
-          }
-          if (comment.replies.length > 0) {
-            return {
-              ...comment,
-              replies: updateReplies(comment.replies),
-            };
-          }
-          return comment;
-        });
-      };
-
-      setComments(updateReplies(comments));
-      setReplyContent("");
-      setReplyTo(null);
-    } catch (err) {
-      alert(err.response?.data?.msg || "Failed to post reply");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const formatDateTime = (isoString) => {
-    if (!isoString) return "TBD";
-    const date = new Date(isoString);
-    return date.toLocaleString("en-US", {
-      dateStyle: "long",
-      timeStyle: "short",
-    });
-  };
-
-  const formatCommentTime = (isoString) => {
-    // If the ISO string doesn't end with 'Z', append it to treat as UTC
-    const utcString = isoString.endsWith("Z") ? isoString : isoString + "Z";
-    const date = new Date(utcString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffSecs = Math.floor(diffMs / 1000);
-    const diffMins = Math.floor(diffSecs / 60);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    // Handle negative time (future dates or invalid data)
-    if (diffMs < 0 || diffSecs < 0) return "Just now";
-
-    if (diffMins < 1) return `${diffSecs} s ago`;
-    if (diffHours < 1) return `${diffMins} min ago`;
-    if (diffHours < 24) {
-      const remainingMins = diffMins % 60;
-      return `${diffHours} hr ${remainingMins} min ago`;
-    }
-    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? "s" : ""} ago`;
-    return date.toLocaleDateString();
-  };
-
-  const CommentItem = ({ comment, depth = 0 }) => (
-    <div className="comment-item" style={{ marginLeft: depth * 32 }}>
-      <div className="comment-header">
-        <span className="comment-author">{comment.user_name}</span>
-        <span className="comment-time">
-          {formatCommentTime(comment.created_at)}
-        </span>
-      </div>
-      <p className="comment-content">{comment.content}</p>
-      {user && (
-        <button className="btn-reply" onClick={() => setReplyTo(comment.uid)}>
-          💬 Reply
-        </button>
-      )}
-
-      {replyTo === comment.uid && (
-        <div className="reply-form">
-          <textarea
-            value={replyContent}
-            onChange={(e) => setReplyContent(e.target.value)}
-            placeholder="Write your reply..."
-            rows="2"
-          />
-          <div className="reply-actions">
-            <button
-              onClick={() => handleSubmitReply(comment.uid)}
-              disabled={submitting || !replyContent.trim()}
-              className="btn-submit-reply"
-            >
-              {submitting ? "Posting..." : "Post Reply"}
-            </button>
-            <button
-              onClick={() => {
-                setReplyTo(null);
-                setReplyContent("");
-              }}
-              className="btn-cancel-reply"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      {comment.replies && comment.replies.length > 0 && (
-        <div className="replies-container">
-          {comment.replies.map((reply) => (
-            <CommentItem key={reply.uid} comment={reply} depth={depth + 1} />
-          ))}
-        </div>
-      )}
-    </div>
+  const back = (
+    <Link to="/home" className="back">
+      <ChevronLeft size={18} aria-hidden="true" />
+      All events
+    </Link>
   );
-
-  if (loading) {
+  if (loading) return <SkeletonRows count={4} height={130} />;
+  if (error) {
     return (
-      <div className="page-container">
-        <Navbar />
-        <div className="loading">Loading event...</div>
-      </div>
-    );
-  }
-
-  if (!event) {
-    return (
-      <div className="page-container">
-        <Navbar />
-        <div className="error-state">Event not found</div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="page-container">
-      <Navbar />
-      <div className="event-view-container">
-        <button onClick={() => navigate(-1)} className="btn-back">
-          ← Back
-        </button>
-        {event.banner_url && (
-          <div
-            className="event-banner"
-            style={{
-              backgroundImage: `url(${event.banner_url})`,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-            }}
-          />
+      <>
+        {back}
+        {error.response?.status === 404 ? (
+          <Empty title="We can't find that event">
+            It may have been deleted, or the link is incomplete.
+          </Empty>
+        ) : (
+          <LoadError onRetry={reload} />
         )}
-        <div className="event-details-section">
-          <div className="event-header">
-            <div className="event-title-section">
-              <h1>{event.name}</h1>
-              <span className={`status-badge status-${event.status}`}>
-                {event.status}
-              </span>
-            </div>
+      </>
+    );
+  }
 
-            {user &&
-              (() => {
-                const isUpcoming = event.status === "upcoming";
-                const disabled = joining || !isUpcoming;
-                const label = event.is_attending
-                  ? "✓ Registered"
-                  : joining
-                  ? "Joining..."
-                  : !isUpcoming
-                  ? "Registration closed"
-                  : "Join Event";
-
-                return (
-                  <button
-                    onClick={handleJoinLeave}
-                    disabled={disabled}
-                    className={`btn-join-event ${
-                      event.is_attending ? "joined" : ""
-                    }`}
-                    title={
-                      !isUpcoming
-                        ? "Sign-ups are only open for upcoming events"
-                        : ""
-                    }
-                  >
-                    {label}
-                  </button>
-                );
-              })()}
-          </div>
-
-          <div className="event-info-grid">
-            <div className="info-card">
-              <div className="info-icon">📅</div>
-              <div>
-                <div className="info-label">Start Time</div>
-                <div className="info-value">
-                  {formatDateTime(event.start_datetime)}
-                </div>
-              </div>
-            </div>
-
-            {event.end_datetime && (
-              <div className="info-card">
-                <div className="info-icon">🕐</div>
-                <div>
-                  <div className="info-label">End Time</div>
-                  <div className="info-value">
-                    {formatDateTime(event.end_datetime)}
-                  </div>
-                </div>
-              </div>
+  const { event, comments } = data;
+  return (
+    <>
+      {back}
+      <div className="event-layout">
+        <div className="event-intro">
+          {event.banner_url && (
+            <img src={event.banner_url} alt="" className="banner" />
+          )}
+          <h1>{event.name}</h1>
+          <p className="event-host">
+            {event.club_uid && (
+              <>
+                Hosted by{" "}
+                <Link to={`/club/${event.club_uid}`}>{event.club_name}</Link>
+              </>
             )}
-
-            <div className="info-card">
-              <div className="info-icon">📍</div>
-              <div>
-                <div className="info-label">Location</div>
-                <div className="info-value">{event.location || "TBD"}</div>
-              </div>
-            </div>
-
-            <div className="info-card">
-              <div className="info-icon">👥</div>
-              <div>
-                <div className="info-label">Type</div>
-                <div className="info-value">{event.type}</div>
-              </div>
-            </div>
-
-            {event.limit && (
-              <div className="info-card">
-                <div className="info-icon">🎯</div>
-                <div>
-                  <div className="info-label">Capacity</div>
-                  <div className="info-value">{event.limit} people</div>
-                </div>
-              </div>
-            )}
-          </div>
-
+            <EventTag event={event} />
+          </p>
           {event.description && (
-            <div className="event-description-section">
-              <h2>About This Event</h2>
-              <p>{event.description}</p>
-            </div>
+            <p className="event-about">{event.description}</p>
           )}
         </div>
-
-        <div className="comments-section">
-          <h2>Discussion ({comments.length})</h2>
-
-          {user ? (
-            <form onSubmit={handleSubmitComment} className="comment-form">
-              <textarea
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Share your thoughts about this event..."
-                rows="3"
-              />
-              <button
-                type="submit"
-                disabled={submitting || !newComment.trim()}
-                className="btn-submit-comment"
-              >
-                {submitting ? "Posting..." : "Post Comment"}
-              </button>
-            </form>
-          ) : (
-            <div className="login-prompt">
-              Please log in to join the discussion
-            </div>
-          )}
-
-          <div className="comments-list">
-            {comments.length === 0 ? (
-              <div className="empty-comments">
-                No comments yet. Be the first to share your thoughts!
-              </div>
-            ) : (
-              comments.map((comment) => (
-                <CommentItem key={comment.uid} comment={comment} />
-              ))
-            )}
-          </div>
-        </div>
+        <SignUp
+          event={event}
+          onChange={(fresh) => setData((d) => ({ ...d, event: fresh }))}
+        />
+        <Discussion
+          eventUid={eventUid}
+          comments={comments}
+          onChange={(change) =>
+            setData((d) => ({ ...d, comments: change(d.comments) }))
+          }
+        />
       </div>
-    </div>
+    </>
   );
 }
 
-export default EventView;
+function SignUp({ event, onChange }) {
+  const { toast, ask } = useFeedback();
+  const [saving, setSaving] = useState(false);
+  const state = eventState(event);
+  const open = state === "upcoming" || state === "ongoing";
+  const count = event.participant_count;
+  const full = event.limit && count >= event.limit;
+  const start = toDate(event.start_datetime);
+
+  const run = async (action, done) => {
+    setSaving(true);
+    try {
+      await action();
+      const fresh = await eventAPI.get(event.uid);
+      onChange(fresh.data);
+      toast(done);
+    } catch (err) {
+      const message = err.response?.data?.msg || "";
+      if (message.includes("club member")) {
+        const join = await ask({
+          title: `This one is for ${event.club_name} members`,
+          text: "Joining is free and takes one tap. We'll sign you up for the event too.",
+          yes: "Join club and sign up",
+          no: "Not now",
+        });
+        if (join) {
+          await run(async () => {
+            await clubAPI.join(event.club_uid);
+            await eventAPI.join(event.uid);
+          }, `You joined ${event.club_name} and you're going`);
+        }
+      } else {
+        toast(problemText(err, "That didn't save. Try again."), "bad");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const signUp = () =>
+    run(() => eventAPI.join(event.uid), "You're going. See you there");
+  const cancel = async () => {
+    const sure = await ask({
+      title: "Give up your spot?",
+      text: "You can sign up again while there is room.",
+      yes: "Give up my spot",
+      no: "Keep it",
+      danger: true,
+    });
+    if (sure) run(() => eventAPI.leave(event.uid), "Your spot is free for someone else");
+  };
+
+  return (
+    <aside className="sign-up" aria-label="Date, place and sign-up">
+      <div className="when">
+        <DateTile iso={event.start_datetime} quiet={!open} />
+        <div>
+          <strong>{start ? dayName(start) : "Date to be decided"}</strong>
+          <span className="muted">{timeRange(event)}</span>
+        </div>
+      </div>
+      <ul className="sign-up-facts">
+        <li>
+          <MapPin size={18} aria-hidden="true" />
+          {event.location || (event.type === "online" ? "Online" : "Place to be decided")}
+        </li>
+        {event.type === "online" && event.location?.toLowerCase() !== "online" && (
+          <li>
+            <Monitor size={18} aria-hidden="true" />
+            Online event
+          </li>
+        )}
+        {count != null ? (
+          <li>
+            <Users size={18} aria-hidden="true" />
+            {event.limit
+              ? full
+                ? `Full, ${count} going`
+                : `${count} going, ${event.limit - count} spots left`
+              : `${count} going`}
+          </li>
+        ) : (
+          event.limit && (
+            <li>
+              <Users size={18} aria-hidden="true" />
+              Room for {event.limit}
+            </li>
+          )
+        )}
+      </ul>
+      {event.limit && count != null && (
+        <Meter value={count} max={event.limit} label="Spots taken" />
+      )}
+      {open ? (
+        <>
+          {event.is_attending ? (
+            <>
+              <p className="going">
+                <Check size={18} aria-hidden="true" />
+                You're going
+              </p>
+              <button type="button" className="btn btn-wide" onClick={cancel} disabled={saving}>
+                {saving ? "Saving" : "Give up my spot"}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-main btn-wide"
+              onClick={signUp}
+              disabled={saving || Boolean(full)}
+            >
+              {saving ? "Saving" : full ? "This event is full" : "Sign up"}
+            </button>
+          )}
+          {start && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-wide"
+              onClick={() => saveToCalendar(event)}
+            >
+              <CalendarPlus size={18} aria-hidden="true" />
+              Add to my calendar
+            </button>
+          )}
+        </>
+      ) : (
+        <p className="muted closed">
+          <Clock size={18} aria-hidden="true" />
+          {state === "cancelled"
+            ? "This event was cancelled."
+            : event.is_attending
+            ? "This event is over. You had signed up."
+            : "This event is over."}
+        </p>
+      )}
+    </aside>
+  );
+}

@@ -1,89 +1,85 @@
-import React, {
+import {
   createContext,
-  useState,
+  useCallback,
   useContext,
   useEffect,
-  useRef,
+  useState,
 } from "react";
+import { authAPI, onSignedOut } from "../services/api";
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+function expiry(token) {
+  try {
+    const body = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(body)).exp * 1000 || null;
+  } catch {
+    return null;
+  }
+}
 
-  useEffect(() => {
+function savedSession() {
+  try {
     const token = localStorage.getItem("token");
-    const userData = localStorage.getItem("user");
-    if (token && userData) {
-      setUser(JSON.parse(userData));
-      // schedule automatic logout when token expires
-      scheduleAutoLogout(token);
-    }
-    setLoading(false);
+    const ends = token && expiry(token);
+    const user = JSON.parse(localStorage.getItem("user"));
+    if (ends && ends > Date.now()) return { token, user };
+  } catch {
+    // unreadable session data: start signed out
+  }
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  return { token: null, user: null };
+}
+
+export function AuthProvider({ children }) {
+  const [session, setSession] = useState(savedSession);
+  const { token, user, left } = session;
+
+  // left: they chose to sign out, rather than their session running out
+  const end = useCallback((left) => {
+    ["token", "user", "selectedClub"].forEach((k) => localStorage.removeItem(k));
+    setSession({ token: null, user: null, left });
+  }, []);
+  const logout = useCallback(() => end(true), [end]);
+
+  const login = useCallback(({ access_token, uid }) => {
+    localStorage.setItem("token", access_token);
+    localStorage.setItem("user", JSON.stringify({ uid }));
+    setSession({ token: access_token, user: { uid } });
   }, []);
 
-  const login = (token, userData) => {
-    localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(userData));
-    setUser(userData);
-    scheduleAutoLogout(token);
-  };
+  useEffect(() => onSignedOut(() => end(false)), [end]);
 
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setUser(null);
-  };
-
-  // Helper: parse JWT and return exp (seconds since epoch) or null
-  const parseJwtExp = (t) => {
-    try {
-      const parts = t.split(".");
-      if (parts.length !== 3) return null;
-      const payload = JSON.parse(
-        window.atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))
-      );
-      return payload.exp || null;
-    } catch (e) {
-      return null;
-    }
-  };
-
-  // Schedule auto logout when token expires. Clears any previous timer.
-  const logoutTimerRef = useRef(null);
-  const scheduleAutoLogout = (t) => {
-    // clear previous
-    if (logoutTimerRef.current) {
-      clearTimeout(logoutTimerRef.current);
-      logoutTimerRef.current = null;
-    }
-    const exp = parseJwtExp(t);
-    if (!exp) return;
-    const ms = exp * 1000 - Date.now();
-    if (ms <= 0) {
-      // token already expired
-      logout();
-      return;
-    }
-    logoutTimerRef.current = setTimeout(() => {
-      logout();
-      // Optionally reload page to force redirect to login
-      window.location.reload();
-    }, ms + 1000); // small buffer
-  };
+  // Signing in only returns an id, so fetch the name and email.
+  useEffect(() => {
+    if (!token) return undefined;
+    let current = true;
+    authAPI.me().then(
+      ({ data }) => {
+        if (!current) return;
+        localStorage.setItem("user", JSON.stringify(data));
+        setSession({ token, user: data });
+      },
+      () => {}
+    );
+    const ends = expiry(token);
+    const wait = ends - Date.now();
+    const timer =
+      ends && wait < 2 ** 31 ? setTimeout(() => end(false), Math.max(0, wait)) : null;
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [token, end]);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={{ token, user, left, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within AuthProvider");
-  }
-  return context;
+  return useContext(AuthContext);
 }

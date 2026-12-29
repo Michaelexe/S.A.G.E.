@@ -2,32 +2,24 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from .. import db
 from ..models import Event, EventParticipant, ClubMember, Club
+from ..access import event_status, is_club_exec, optional_user_uid
 from datetime import datetime
 
 bp = Blueprint('events', __name__, url_prefix='/events')
-
-
-def is_club_exec(user_uid, club_uid):
-    return ClubMember.query.filter_by(user_uid=user_uid, club_uid=club_uid, type='exec').first() is not None
 
 
 @bp.route('/', methods=['GET'])
 def get_all_events():
     events = Event.query.order_by(Event.start_datetime.desc()).all()
     result = []
+    uid = optional_user_uid()
+    attending = {p.event_uid for p in EventParticipant.query.filter_by(user_uid=uid)} if uid else set()
     for event in events:
         participant_count = EventParticipant.query.filter_by(event_uid=event.uid).count()
         club_name = None
         if event.club_uid:
             club = Club.query.get(event.club_uid)
             club_name = club.name if club else None
-        # Compute simple status: 'completed' if event ended in the past, otherwise 'upcoming'
-        now = datetime.utcnow()
-        if event.end_datetime and event.end_datetime < now:
-            computed_status = 'completed'
-        else:
-            computed_status = 'upcoming'
-
         result.append({
             'uid': event.uid,
             'name': event.name,
@@ -37,10 +29,11 @@ def get_all_events():
             'location': event.location,
             'limit': event.limit,
             'type': event.type,
-            'status': computed_status,
+            'status': event_status(event),
             'club_uid': event.club_uid,
             'club_name': club_name,
             'participant_count': participant_count,
+            'is_attending': event.uid in attending,
             'banner_url': event.banner_url
         })
     return jsonify(result), 200
@@ -84,8 +77,6 @@ def create_event():
 
 @bp.route('/<event_uid>', methods=['GET'])
 def get_event(event_uid):
-    from flask_jwt_extended import verify_jwt_in_request, get_jwt_identity
-    
     event = Event.query.get(event_uid)
     if not event:
         return jsonify({'msg': 'event not found'}), 404
@@ -97,21 +88,9 @@ def get_event(event_uid):
             club_name = c.name
             club_icon = c.icon_url
 
-    # Compute status for this event
-    now = datetime.utcnow()
-    if event.end_datetime and event.end_datetime < now:
-        computed_status = 'completed'
-    else:
-        computed_status = 'upcoming'
+    current_user_uid = optional_user_uid()
+    participant_count = EventParticipant.query.filter_by(event_uid=event_uid).count()
 
-    # Try to get current user if authenticated
-    current_user_uid = None
-    try:
-        verify_jwt_in_request(optional=True)
-        current_user_uid = get_jwt_identity()
-    except:
-        pass
-    
     # Check if current user is attending
     is_attending = False
     if current_user_uid:
@@ -120,7 +99,7 @@ def get_event(event_uid):
             user_uid=current_user_uid
         ).first() is not None
 
-    return jsonify({'uid': event.uid, 'name': event.name, 'start_datetime': event.start_datetime.isoformat(), 'end_datetime': event.end_datetime.isoformat() if event.end_datetime else None, 'description': event.description, 'location': event.location, 'limit': event.limit, 'type': event.type, 'status': computed_status, 'club_uid': event.club_uid, 'club_name': club_name, 'club_icon': club_icon, 'banner_url': event.banner_url, 'is_attending': is_attending}), 200
+    return jsonify({'uid': event.uid, 'name': event.name, 'start_datetime': event.start_datetime.isoformat(), 'end_datetime': event.end_datetime.isoformat() if event.end_datetime else None, 'description': event.description, 'location': event.location, 'limit': event.limit, 'type': event.type, 'status': event_status(event), 'saved_status': event.status, 'participant_count': participant_count, 'club_uid': event.club_uid, 'club_name': club_name, 'club_icon': club_icon, 'banner_url': event.banner_url, 'is_attending': is_attending}), 200
 
 
 @bp.route('/<event_uid>', methods=['PUT'])
@@ -175,9 +154,15 @@ def join_event(event_uid):
         return jsonify({'msg': 'already joined'}), 400
 
     # Only allow joining if event is upcoming
-    now = datetime.utcnow()
-    if event.end_datetime and event.end_datetime < now:
+    if event.status == 'cancelled':
+        return jsonify({'msg': 'this event was cancelled'}), 403
+    if event_status(event) == 'completed':
         return jsonify({'msg': 'cannot join a completed event'}), 403
+
+    if event.limit:
+        taken = EventParticipant.query.filter_by(event_uid=event_uid).count()
+        if taken >= event.limit:
+            return jsonify({'msg': 'this event is full'}), 409
 
     participant = EventParticipant(user_uid=uid, event_uid=event_uid, type='inperson' if event.type == 'in-person' else 'online')
     db.session.add(participant)
@@ -224,22 +209,13 @@ def delete_event(event_uid):
 @bp.route('/club/<club_uid>', methods=['GET'])
 def get_club_events(club_uid):
     """Get all events for a specific club"""
-    from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
-    
     club = Club.query.get(club_uid)
     if not club:
         return jsonify({'msg': 'club not found'}), 404
     
     events = Event.query.filter_by(club_uid=club_uid).order_by(Event.start_datetime.desc()).all()
     
-    # Try to get current user if authenticated
-    current_user_uid = None
-    try:
-        verify_jwt_in_request(optional=True)
-        current_user_uid = get_jwt_identity()
-    except:
-        pass
-    
+    current_user_uid = optional_user_uid()
     result = []
     for event in events:
         # Count participants
