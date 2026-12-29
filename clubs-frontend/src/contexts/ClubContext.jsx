@@ -1,77 +1,71 @@
-import React, { createContext, useState, useContext, useEffect } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { clubAPI } from "../services/api";
+import { useAuth } from "./AuthContext";
 
 const ClubContext = createContext(null);
 
-export const ClubProvider = ({ children }) => {
-  const [selectedClub, setSelectedClub] = useState(() => {
-    const saved = localStorage.getItem("selectedClub");
-    return saved ? JSON.parse(saved) : null;
-  });
-  const [myClubs, setMyClubs] = useState([]);
-  const [loading, setLoading] = useState(true);
+function savedClub() {
+  try {
+    return JSON.parse(localStorage.getItem("selectedClub"))?.uid || null;
+  } catch {
+    return null;
+  }
+}
+
+/* The clubs this person helps run, and the one they are working on now. */
+export function ClubProvider({ children }) {
+  const { token } = useAuth();
+  const [clubs, setClubs] = useState(null);
+  const [error, setError] = useState(null);
+  const [chosen, setChosen] = useState(savedClub);
+
+  const reloadClubs = useCallback(async () => {
+    setError(null);
+    try {
+      const { data } = await clubAPI.getMyClubs();
+      setClubs(data || []);
+    } catch (err) {
+      setError(err);
+    }
+  }, []);
+
+  const chooseClub = useCallback((uid) => {
+    setChosen(uid);
+    localStorage.setItem("selectedClub", JSON.stringify({ uid }));
+  }, []);
 
   useEffect(() => {
-    if (selectedClub) {
-      localStorage.setItem("selectedClub", JSON.stringify(selectedClub));
-    } else {
-      localStorage.removeItem("selectedClub");
-    }
-  }, [selectedClub]);
+    if (!token) return undefined;
+    let current = true;
+    clubAPI.getMyClubs().then(
+      ({ data }) => current && setClubs(data || []),
+      (err) => current && setError(err)
+    );
+    return () => {
+      current = false;
+      setClubs(null);
+      setError(null);
+      setChosen(savedClub());
+    };
+  }, [token]);
 
-  const fetchMyClubs = async () => {
-    setLoading(true);
-    try {
-      const response = await clubAPI.getMyClubs();
-      setMyClubs(response.data);
-
-      // If no club is selected but user has clubs, select the first one
-      if (!selectedClub && response.data.length > 0) {
-        setSelectedClub(response.data[0]);
-      }
-      // If selected club is no longer in the list, clear it
-      if (
-        selectedClub &&
-        !response.data.find((c) => c.uid === selectedClub.uid)
-      ) {
-        setSelectedClub(response.data.length > 0 ? response.data[0] : null);
-      }
-    } catch (err) {
-      console.error("Failed to fetch clubs:", err);
-      setMyClubs([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const selectClub = (club) => {
-    setSelectedClub(club);
-  };
-
-  const clearClub = () => {
-    setSelectedClub(null);
-  };
+  const club = clubs?.find((c) => c.uid === chosen) || clubs?.[0] || null;
 
   return (
     <ClubContext.Provider
-      value={{
-        selectedClub,
-        myClubs,
-        loading,
-        selectClub,
-        clearClub,
-        fetchMyClubs,
-      }}
+      value={{ club, clubs, error, loading: !clubs && !error, chooseClub, reloadClubs }}
     >
       {children}
     </ClubContext.Provider>
   );
-};
+}
 
-export const useClub = () => {
-  const context = useContext(ClubContext);
-  if (!context) {
-    throw new Error("useClub must be used within ClubProvider");
-  }
-  return context;
-};
+export function useClub() {
+  return useContext(ClubContext);
+}
