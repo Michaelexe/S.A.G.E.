@@ -1,25 +1,36 @@
 import axios from "axios";
 
-const PRODUCTION_BASE_URL = "https://sage-production-85bc.up.railway.app";
-const DEVELOPMENT_BASE_URL = "http://127.0.0.1:5000";
+const baseURL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD
+    ? "https://sage-production-85bc.up.railway.app"
+    : "http://127.0.0.1:5000");
 
-const api = axios.create({
-  baseURL:
-    process.env.NODE_ENV === "production"
-      ? PRODUCTION_BASE_URL
-      : DEVELOPMENT_BASE_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
+const api = axios.create({ baseURL });
 
-// Add JWT token to requests
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
+});
+
+// Lets the app sign the person out when the server stops accepting their token.
+let signedOut = () => {};
+export function onSignedOut(handler) {
+  signedOut = handler;
+  return () => {
+    signedOut = () => {};
+  };
+}
+
+api.interceptors.response.use(undefined, (error) => {
+  const { status } = error.response || {};
+  const signingIn = error.config?.url?.startsWith("/auth/login");
+  // 422 is what the server sends for a token it can't read
+  if ((status === 401 || status === 422) && !signingIn && localStorage.getItem("token")) {
+    signedOut();
+  }
+  return Promise.reject(error);
 });
 
 // Auth endpoints

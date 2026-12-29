@@ -1,0 +1,581 @@
+/* Layout for the student app. Shared pieces live in ui/ui.css. */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.top-inner,
+.page {
+  width: min(100% - 2.5rem, 70rem);
+  margin-inline: auto;
+}
+.top-inner {
+  display: flex;
+  align-items: center;
+  gap: 2.5rem;
+  height: 68px;
+}
+.top-links {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.top-links a:not(.btn) {
+  padding: 0.55rem 0.8rem;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.top-links a:not(.btn):hover,
+.top-links a.here {
+  color: var(--ink);
+}
+.top-links a.here {
+  background: var(--tint);
+}
+.top-links.guest,
+.me {
+  margin-left: auto;
+}
+.me {
+  border-radius: 50%;
+  text-decoration: none;
+}
+.page {
+  padding-block: 2.5rem 5rem;
+}
+.page:focus {
+  outline: none;
+}
+.bottom-links {
+  display: none;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 44px;
+  margin: -1rem 0 0.75rem -0.3rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+}
+.show-more {
+  margin-block: 1.25rem;
+}
+
+/* Heat calendar */
+.heat-days,
+.heat-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.heat-days {
+  margin-bottom: 6px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.heat-day {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--heat-0);
+  color: var(--muted);
+  font: 600 1rem/1.1 var(--display);
+  cursor: pointer;
+}
+.heat-day small {
+  font-size: 0.68rem;
+}
+.heat-day:disabled {
+  cursor: default;
+}
+.heat-day:not(:disabled) {
+  color: var(--ink);
+}
+.heat-2 {
+  background: var(--heat-1);
+}
+.heat-3 {
+  background: var(--heat-2);
+}
+.heat-day.heat-4 {
+  background: var(--heat-4);
+  color: var(--on-accent);
+}
+.heat-day:not(:disabled):hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.heat-day[data-today] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.heat-day[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--ink);
+}
+
+/* Events */
+.events-layout {
+  display: grid;
+  grid-template-columns: 21rem minmax(0, 1fr);
+  gap: 3.5rem;
+  margin-top: 1.75rem;
+}
+.events-side {
+  position: sticky;
+  top: 92px;
+  align-self: start;
+  display: grid;
+  gap: 1rem;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.day-filter {
+  margin-top: 1rem;
+}
+.event-group h2 {
+  margin-top: 2rem;
+}
+.event-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  padding-block: 1.1rem;
+  border-bottom: 1px solid var(--line);
+}
+.event-row:last-child {
+  border-bottom: 0;
+}
+.event-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.event-row h3 a,
+.club-row h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+/* the whole row opens the page */
+.event-row h3 a::after,
+.club-row h2 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+.event-row:hover h3 a,
+.club-row:hover h2 a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.event-row-side {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.thumb {
+  width: 112px;
+  height: 74px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+/* Clubs */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+.page-head .search {
+  max-width: 22rem;
+}
+.club-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 3.5rem;
+  margin-top: 1.5rem;
+}
+.club-row {
+  position: relative;
+  display: flex;
+  gap: 1.1rem;
+  padding-block: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.club-row h2 {
+  font-size: 1.25rem;
+}
+.club-row p {
+  margin-block: 0.3rem 0.5rem;
+}
+.club-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1.5rem;
+  align-items: start;
+}
+.club-head p {
+  margin-top: 0.6rem;
+}
+.club-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.2rem;
+}
+.club-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+.club-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: 3.5rem;
+  margin-top: 3rem;
+}
+.club-layout .state {
+  margin-top: 1rem;
+}
+.people {
+  display: grid;
+  gap: 0.8rem;
+  margin: 1rem 0 2rem;
+}
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.people.compact {
+  gap: 0.55rem;
+  margin-bottom: 0;
+}
+.role {
+  display: block;
+  line-height: 1.3;
+}
+.role::first-letter {
+  text-transform: uppercase;
+}
+
+/* One event */
+.event-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-areas: "intro side" "talk side";
+  grid-template-rows: auto 1fr;
+  gap: 2.5rem 3.5rem;
+}
+.event-intro {
+  grid-area: intro;
+}
+.banner {
+  width: 100%;
+  aspect-ratio: 2.3;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-bottom: 1.5rem;
+}
+.event-host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+.event-host a {
+  font-weight: 600;
+}
+.event-about {
+  margin-top: 1.25rem;
+  font-size: 1.08rem;
+  white-space: pre-line;
+}
+.sign-up {
+  grid-area: side;
+  position: sticky;
+  top: 92px;
+  align-self: start;
+  display: grid;
+  gap: 1rem;
+  padding: 1.35rem;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.when {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.when strong,
+.when .muted {
+  display: block;
+}
+.sign-up-facts {
+  display: grid;
+  gap: 0.5rem;
+}
+.sign-up-facts li,
+.going,
+.closed {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.sign-up-facts svg {
+  color: var(--muted);
+}
+.sign-up .btn-quiet {
+  margin-top: -0.5rem;
+}
+.sign-up .btn:not(.btn-main, .btn-quiet) {
+  background: var(--bg);
+}
+.going {
+  color: var(--success);
+  font-weight: 650;
+}
+.discussion {
+  grid-area: talk;
+}
+.composer {
+  display: grid;
+  gap: 0.7rem;
+  margin-block: 1rem;
+}
+.comment {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 0 0.8rem;
+  padding-top: 1.35rem;
+}
+.comment-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.reply-button {
+  min-height: 32px;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.reply-button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.replies {
+  grid-column: 2;
+  margin-left: 0;
+}
+/* deep threads stop moving right, so they stay readable on a phone */
+.replies .replies .replies {
+  grid-column: 1 / -1;
+}
+
+/* Signed-out pages */
+.auth {
+  display: grid;
+  gap: 0.6rem;
+  width: min(100%, 25rem);
+  margin: 2rem auto 0;
+}
+.auth .form {
+  margin-block: 1.25rem 0.75rem;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 3rem 5rem;
+  align-items: center;
+  padding-block: 1.5rem 3.5rem;
+}
+.hero h1 {
+  font-size: clamp(2.3rem, 1.4rem + 3.6vw, 4rem);
+  line-height: 1.04;
+}
+.hero p {
+  margin-block: 1.25rem 1.75rem;
+  font-size: 1.15rem;
+  max-width: 34ch;
+}
+.portal-link {
+  margin-top: 3rem;
+}
+.settings {
+  display: grid;
+  gap: 2.5rem;
+}
+.settings section {
+  display: grid;
+  gap: 1rem;
+}
+@media (max-width: 960px) {
+  .events-layout {
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .club-layout,
+  .event-layout {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    column-gap: 2rem;
+  }
+  .hero {
+    column-gap: 2.5rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding-block: 1.5rem 7rem;
+  }
+  .top-inner {
+    height: 58px;
+    gap: 1rem;
+  }
+  .top-links:not(.guest) {
+    display: none;
+  }
+  .bottom-links {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  .bottom-links a {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.15rem;
+    height: 62px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .bottom-links a.here {
+    color: var(--accent);
+  }
+  .events-layout,
+  .club-layout,
+  .club-list,
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .events-layout {
+    margin-top: 1rem;
+    gap: 1.5rem;
+  }
+  .events-side {
+    position: static;
+    gap: 0.75rem;
+  }
+  .events-side .heat-day {
+    aspect-ratio: 1.15;
+  }
+  /* this week and the two after it are enough on a phone */
+  .events-side .heat-day:nth-child(n + 22) {
+    display: none;
+  }
+  .segments {
+    width: 100%;
+  }
+  .segments button {
+    flex: 1;
+    padding-inline: 0.3rem;
+    min-height: 42px;
+  }
+  .event-row {
+    align-items: flex-start;
+    gap: 0.9rem;
+    flex-wrap: wrap;
+  }
+  .event-row-side {
+    width: 100%;
+    padding-left: calc(58px + 0.9rem);
+  }
+  .event-row-side:empty,
+  .event-row .thumb {
+    display: none;
+  }
+  .event-row-side:not(:has(.tag)) {
+    display: none;
+  }
+  .page-head .search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .club-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .club-head .avatar {
+    --size: 60px !important;
+  }
+  .club-join {
+    grid-column: 1 / -1;
+  }
+  .club-join .btn {
+    width: 100%;
+  }
+  .club-layout {
+    margin-top: 2rem;
+    gap: 2.5rem;
+  }
+  .event-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "intro" "side" "talk";
+    grid-template-rows: none;
+    gap: 1.75rem;
+  }
+  .sign-up {
+    position: static;
+  }
+  .banner {
+    aspect-ratio: 1.9;
+  }
+  .hero {
+    padding-block: 0.75rem 1.5rem;
+  }
+  .hero p {
+    margin-block: 0.9rem 1.25rem;
+    font-size: 1.05rem;
+  }
+  .hero .form-actions .btn {
+    flex: 1;
+  }
+}
+@media (max-width: 420px) {
+  .top-links.guest a:not(.btn) {
+    padding-inline: 0.4rem;
+  }
+  .top-links.guest .btn {
+    padding-inline: 0.8rem;
+  }
+}
