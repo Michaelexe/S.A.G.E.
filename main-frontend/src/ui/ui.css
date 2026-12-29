@@ -5,28 +5,28 @@
 :root,
 .palette-dark {
   color-scheme: dark;
-  --bg: #1c1524;
-  --panel: #271e31;
-  --line: #40344c;
-  --ink: #f5eef7;
-  --muted: #b8a9c2;
-  --accent: #e8a3b9;
-  --on-accent: #2a1622;
-  --success: #8fd6a8;
-  --warning: #f2c078;
-  --danger: #ff9a9a;
+  --bg: #15181b;
+  --panel: #1e2226;
+  --line: #363d44;
+  --ink: #eef0f2;
+  --muted: #a6afb8;
+  --accent: #9dbad4;
+  --on-accent: #12202c;
+  --success: #8ccfa5;
+  --warning: #e6bd7a;
+  --danger: #f59b97;
 }
 .palette-light {
   color-scheme: light;
   --bg: #ffffff;
-  --panel: #f8f4f9;
-  --line: #e4dae7;
-  --ink: #24172b;
-  --muted: #6b5c74;
-  --accent: #ad2f5b;
+  --panel: #f4f5f7;
+  --line: #dde1e5;
+  --ink: #171b20;
+  --muted: #59626c;
+  --accent: #2f5b85;
   --on-accent: #ffffff;
-  --success: #1d7443;
-  --warning: #8a5300;
+  --success: #1d6b42;
+  --warning: #855000;
   --danger: #b3261e;
 }
 .palette-ocean {
@@ -550,7 +550,7 @@ dialog.confirm {
   color: var(--ink);
 }
 dialog.confirm::backdrop {
-  background: rgb(20 10 25 / 0.6);
+  background: rgb(12 15 18 / 0.6);
 }
 dialog.confirm p {
   margin: 0.5rem 0 1.4rem;

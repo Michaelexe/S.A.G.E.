@@ -94,7 +94,7 @@
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--bg);
-  box-shadow: 0 14px 34px rgb(20 10 25 / 0.22);
+  box-shadow: 0 14px 34px rgb(12 15 18 / 0.2);
 }
 .switcher-menu > * {
   display: flex;
